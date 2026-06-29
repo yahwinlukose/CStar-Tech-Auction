@@ -54,74 +54,74 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-6 relative">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-blue-900/20 via-background to-background" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_rgba(34,211,238,0.03)_0%,_transparent_70%)]" />
       
-      <div className="w-full max-w-md glass-panel p-8 rounded-3xl relative z-10">
-        <h2 className="text-3xl font-bold mb-8 text-center text-gradient">Select Role</h2>
+      <div className="w-full max-w-md bg-[#1A1D24] border border-[#2A2F3A] p-8 rounded-xl relative z-10">
+        <h2 className="text-xl font-semibold mb-8 text-center text-[#22D3EE]">Select Role</h2>
         
         {!role ? (
-          <div className="space-y-6">
-            <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-5">
+            <div className="grid grid-cols-2 gap-3">
               <button
                 onClick={() => handleRoleSelect('auctioneer')}
-                className="flex flex-col items-center gap-4 p-6 rounded-2xl bg-white/5 hover:bg-white/10 transition-colors border border-white/10"
+                className="flex flex-col items-center gap-3 p-5 rounded-lg bg-[#20242D] hover:bg-[#2A2F3A]/60 transition-colors border border-[#2A2F3A]"
               >
-                <ShieldAlert className="w-12 h-12 text-neon-purple" />
-                <span className="font-semibold">Auctioneer</span>
+                <ShieldAlert className="w-10 h-10 text-[#A78BFA]" />
+                <span className="font-medium text-sm">Auctioneer</span>
               </button>
               <button
                 onClick={() => handleRoleSelect('team')}
-                className="flex flex-col items-center gap-4 p-6 rounded-2xl bg-white/5 hover:bg-white/10 transition-colors border border-white/10"
+                className="flex flex-col items-center gap-3 p-5 rounded-lg bg-[#20242D] hover:bg-[#2A2F3A]/60 transition-colors border border-[#2A2F3A]"
               >
-                <Users className="w-12 h-12 text-neon-blue" />
-                <span className="font-semibold">Team</span>
+                <Users className="w-10 h-10 text-[#22D3EE]" />
+                <span className="font-medium text-sm">Team</span>
               </button>
             </div>
             <button
               onClick={() => navigate('/')}
-              className="w-full py-3 rounded-xl border border-white/10 hover:bg-white/5 transition-colors text-sm font-semibold flex items-center justify-center gap-2"
+              className="w-full py-2.5 rounded-lg border border-[#2A2F3A] hover:bg-[#20242D] transition-colors text-sm font-medium text-[#A3AAB8] flex items-center justify-center gap-2"
             >
               Back to Home
             </button>
           </div>
         ) : (
-          <form onSubmit={handleLogin} className="space-y-6">
+          <form onSubmit={handleLogin} className="space-y-5">
             <div>
-              <label className="block text-sm font-medium text-gray-400 mb-2">
+              <label className="block text-xs font-medium text-[#A3AAB8] mb-1.5 uppercase tracking-wider">
                 {role === 'auctioneer' ? 'Admin Passcode' : 'Auction Code'}
               </label>
               <div className="relative">
-                <KeyRound className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-500" />
+                <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#A3AAB8]/50" />
                 <input
                   type={showPassword ? "text" : "password"}
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
-                  className="w-full bg-black/50 border border-white/10 rounded-xl py-3 pl-12 pr-12 text-white focus:outline-none focus:border-neon-blue transition-colors"
+                  className="w-full bg-[#111318] border border-[#2A2F3A] rounded-lg py-2.5 pl-10 pr-10 text-white text-sm focus:outline-none focus:border-[#22D3EE]/50 transition-colors placeholder:text-[#A3AAB8]/40"
                   placeholder={role === 'auctioneer' ? "Enter admin passcode..." : "Enter auction code..."}
                   autoFocus
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white transition-colors"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#A3AAB8]/50 hover:text-[#A3AAB8] transition-colors"
                 >
-                  {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
             
-            <div className="flex gap-4">
+            <div className="flex gap-3">
               <button
                 type="button"
                 onClick={() => handleRoleSelect(null)}
-                className="flex-1 py-3 px-4 rounded-xl font-medium bg-white/5 hover:bg-white/10 transition-colors"
+                className="flex-1 py-2.5 px-4 rounded-lg font-medium text-sm bg-[#20242D] border border-[#2A2F3A] hover:bg-[#2A2F3A]/60 transition-colors text-[#A3AAB8]"
               >
                 Back
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex-1 py-3 px-4 rounded-xl font-medium bg-white text-black hover:bg-gray-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 py-2.5 px-4 rounded-lg font-medium text-sm bg-[#22D3EE] text-[#111318] hover:bg-[#06B6D4] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {submitting ? 'Verifying...' : 'Enter'}
               </button>

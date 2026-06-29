@@ -1,13 +1,18 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 
-interface Team {
+export interface Team {
   id: number;
   name: string;
+  membersCount?: number;
+  password?: string;
   budget: number;
+  skipPenaltyActive?: number;
+  auctionId: number;
+  createdAt?: string;
 }
 
-interface AuctionItem {
+export interface AuctionItem {
   id: number;
   title: string;
   category: string;
@@ -17,10 +22,25 @@ interface AuctionItem {
   winningBid: number | null;
 }
 
-interface Bid {
+export interface Bid {
   teamId: number;
   itemId: number;
   amount: number;
+}
+
+export interface MysteryBoxInstance {
+  id: number;
+  auctionId: number;
+  positionIndex: number;
+  boxNumber: number;
+  rewardType: string;
+  status: string;
+  winnerId: number | null;
+  winningBid: number | null;
+  revealStatus: string;
+  claimStatus: string;
+  transferredTechId: number | null;
+  targetTeamId: number | null;
 }
 
 interface AuctionContextType {
@@ -29,6 +49,7 @@ interface AuctionContextType {
   items: AuctionItem[];
   currentBid: Bid | null;
   timer: number;
+  activeMysteryBox: MysteryBoxInstance | null;
   placeBid: (teamId: number, itemId: number, amount: number) => void;
 }
 
@@ -40,6 +61,7 @@ export const AuctionProvider = ({ children }: { children: React.ReactNode }) => 
   const [items, setItems] = useState<AuctionItem[]>([]);
   const [currentBid, setCurrentBid] = useState<Bid | null>(null);
   const [timer, setTimer] = useState(0);
+  const [activeMysteryBox, setActiveMysteryBox] = useState<MysteryBoxInstance | null>(null);
 
   useEffect(() => {
     const socketUrl = import.meta.env.VITE_SOCKET_URL || window.location.origin;
@@ -51,14 +73,15 @@ export const AuctionProvider = ({ children }: { children: React.ReactNode }) => 
       newSocket.emit('get-initial-state');
     });
 
-    newSocket.on('initial-state', (data: { teams: Team[], items: AuctionItem[] }) => {
+    newSocket.on('initial-state', (data: { teams: Team[], items: AuctionItem[], activeMysteryBox?: MysteryBoxInstance | null }) => {
       setTeams(data.teams);
       setItems(data.items);
+      // Always sync activeMysteryBox — including null — so the UI clears when we move to a tech item
+      setActiveMysteryBox(data.activeMysteryBox ?? null);
     });
 
     newSocket.on('new-bid', (bid: Bid) => {
       setCurrentBid(bid);
-      // Update item winning bid locally
       setItems(prevItems => 
         prevItems.map(item => 
           item.id === bid.itemId 
@@ -66,6 +89,22 @@ export const AuctionProvider = ({ children }: { children: React.ReactNode }) => 
             : item
         )
       );
+    });
+
+    newSocket.on('mysteryBoxStarted', (box: MysteryBoxInstance) => {
+      setActiveMysteryBox(box);
+    });
+
+    newSocket.on('mysteryBoxBid', (data: { teamId: number, amount: number }) => {
+      setActiveMysteryBox(prev => prev ? { ...prev, winnerId: data.teamId, winningBid: data.amount } : null);
+    });
+
+    newSocket.on('mysteryBoxClosed', (data: { winnerId: number, winningBid: number }) => {
+      setActiveMysteryBox(prev => prev ? { ...prev, status: 'sold', winnerId: data.winnerId, winningBid: data.winningBid } : null);
+    });
+
+    newSocket.on('mysteryBoxRevealed', (data: { boxId: number, rewardType: string, winnerId: number }) => {
+      setActiveMysteryBox(prev => prev && prev.id === data.boxId ? { ...prev, revealStatus: 'revealed', rewardType: data.rewardType, winnerId: data.winnerId } : prev);
     });
 
     newSocket.on('timer-update', (time: number) => {
@@ -84,7 +123,7 @@ export const AuctionProvider = ({ children }: { children: React.ReactNode }) => 
   };
 
   return (
-    <AuctionContext.Provider value={{ socket, teams, items, currentBid, timer, placeBid }}>
+    <AuctionContext.Provider value={{ socket, teams, items, currentBid, timer, activeMysteryBox, placeBid }}>
       {children}
     </AuctionContext.Provider>
   );

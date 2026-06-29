@@ -15,7 +15,7 @@ export async function setupDB() {
   // Check if migration is needed
   let needsMigration = false;
   try {
-    await db.get('SELECT membersCount FROM Team LIMIT 1');
+    await db.get('SELECT skipPenaltyActive FROM Team LIMIT 1');
   } catch (err) {
     needsMigration = true;
   }
@@ -23,6 +23,7 @@ export async function setupDB() {
   if (needsMigration) {
     console.log('Migrating database schema (dropping old tables)...');
     await db.exec(`
+      DROP TABLE IF EXISTS MysteryBoxInstance;
       DROP TABLE IF EXISTS Bid;
       DROP TABLE IF EXISTS Team;
       DROP TABLE IF EXISTS AuctionItem;
@@ -44,6 +45,7 @@ export async function setupDB() {
       membersCount INTEGER DEFAULT 0,
       password TEXT,
       budget INTEGER DEFAULT 100000,
+      skipPenaltyActive INTEGER DEFAULT 0,
       auctionId INTEGER,
       createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (auctionId) REFERENCES Auction(id),
@@ -73,6 +75,24 @@ export async function setupDB() {
       title TEXT,
       description TEXT,
       type TEXT
+    );
+    CREATE TABLE IF NOT EXISTS MysteryBoxInstance (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      auctionId INTEGER,
+      positionIndex INTEGER,
+      boxNumber INTEGER,
+      rewardType TEXT,
+      status TEXT DEFAULT 'pending',
+      winnerId INTEGER,
+      winningBid INTEGER,
+      revealStatus TEXT DEFAULT 'hidden',
+      claimStatus TEXT DEFAULT 'none',
+      transferredTechId INTEGER,
+      targetTeamId INTEGER,
+      FOREIGN KEY (auctionId) REFERENCES Auction(id),
+      FOREIGN KEY (winnerId) REFERENCES Team(id),
+      FOREIGN KEY (transferredTechId) REFERENCES AuctionItem(id),
+      FOREIGN KEY (targetTeamId) REFERENCES Team(id)
     );
   `);
 
