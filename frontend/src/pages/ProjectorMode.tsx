@@ -1,163 +1,296 @@
 import { useAuction } from '../context/AuctionContext';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Trophy } from 'lucide-react';
+import { Trophy, ArrowLeft, TrendingDown, Layers, Gift, AlertTriangle, ShieldAlert } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import Confetti from 'react-confetti';
 import { useEffect, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 
 export default function ProjectorMode() {
-  const { items, teams, timer } = useAuction();
-  const [showConfetti, setShowConfetti] = useState(false);
-  
-  const [localActiveItem, setLocalActiveItem] = useState<any>(null);
-  const [soldItemShow, setSoldItemShow] = useState<any>(null);
-  const activeItem = items.find(i => i.status === 'active');
+  const { items, teams, timer, activeMysteryBox } = useAuction();
+  const navigate = useNavigate();
+  const [windowSize, setWindowSize] = useState({ width: window.innerWidth, height: window.innerHeight });
 
   useEffect(() => {
-    const newActiveItem = items.find(i => i.status === 'active');
-    
-    if (localActiveItem) {
-      const updatedItem = items.find(i => i.id === localActiveItem.id);
-      if (updatedItem && updatedItem.status === 'sold' && localActiveItem.status === 'active') {
-        setSoldItemShow(updatedItem);
-        setShowConfetti(true);
-        const timer = setTimeout(() => {
-          setSoldItemShow(null);
-          setShowConfetti(false);
-        }, 6000);
-        
-        // Clear local active item so we don't trigger again
-        setLocalActiveItem(null);
-        return () => clearTimeout(timer);
-      }
-    }
+    const handleResize = () => {
+      setWindowSize({ width: window.innerWidth, height: window.innerHeight });
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
-    if (newActiveItem && (!localActiveItem || localActiveItem.id !== newActiveItem.id)) {
-      setLocalActiveItem(newActiveItem);
-      setSoldItemShow(null);
-      setShowConfetti(false);
-    }
-  }, [items, localActiveItem]);
+  // 1. Most Spending Teams (Sorted by budget spent: 100000 - budget)
+  const spendingTeams = [...teams]
+    .map(t => ({
+      ...t,
+      spent: 100000 - t.budget
+    }))
+    .sort((a, b) => b.spent - a.spent);
 
-  const winningTeam = activeItem?.winnerId 
-    ? teams.find(t => t.id === activeItem.winnerId)
+  // 2. Most Technology Acquired Teams (Sorted by count of won items)
+  const acquiredTeams = [...teams]
+    .map(t => {
+      const teamItems = items.filter(i => i.winnerId === t.id);
+      return {
+        ...t,
+        acquiredCount: teamItems.length,
+        acquiredItems: teamItems
+      };
+    })
+    .sort((a, b) => b.acquiredCount - a.acquiredCount);
+
+  // Calculate mystery box winner
+  const boxWinner = activeMysteryBox && activeMysteryBox.winnerId
+    ? teams.find(t => t.id === activeMysteryBox.winnerId)
     : null;
 
+  const activeItem = items.find(i => i.status === 'active');
+
+  // Decide whether to show the cinematic Mystery Box Screen
+  // Only take over screen if box is active, OR if sold-pending-reveal with no tech item running
+  const showCinematicBox = activeMysteryBox && 
+    (activeMysteryBox.status === 'active' || (activeMysteryBox.status === 'sold' && activeMysteryBox.claimStatus === 'none' && !activeItem));
+
+  const showConfetti = activeMysteryBox && 
+    activeMysteryBox.revealStatus === 'revealed' && 
+    activeMysteryBox.rewardType === 'takeover';
+
   return (
-    <div className="h-screen w-screen bg-black overflow-hidden flex flex-col relative">
-      {showConfetti && <Confetti width={window.innerWidth} height={window.innerHeight} />}
-      
+    <div className="min-h-screen w-screen bg-[#111318] text-white flex flex-col relative overflow-hidden">
+      {showConfetti && <Confetti width={windowSize.width} height={windowSize.height} />}
+
       {/* Header */}
-      <header className="p-8 flex justify-between items-center bg-white/5 border-b border-white/10">
-        <h1 className="text-4xl font-black text-gradient">CStar Tech Auction</h1>
-        <div className="text-2xl font-bold text-gray-400">Live Event</div>
+      <header className="px-8 py-5 flex justify-between items-center bg-[#1A1D24] border-b border-[#2A2F3A] relative z-20">
+        <div className="flex items-center gap-3">
+          <button 
+            onClick={() => navigate('/auctioneer')}
+            className="p-1.5 hover:bg-[#20242D] rounded-lg text-[#A3AAB8] hover:text-white transition-colors"
+            title="Back to Console"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <h1 className="text-xl font-bold text-[#22D3EE]">
+            {showCinematicBox ? `Mystery Box #${activeMysteryBox.boxNumber}` : 'Top Teams Standings'}
+          </h1>
+        </div>
+        <div className="text-sm font-medium text-[#A3AAB8]">Live Event Stats</div>
       </header>
 
-      <main className="flex-1 p-12 flex gap-12">
-        {/* Main Focus: The Item */}
-        <div className="flex-[2] flex flex-col items-center justify-center">
-          <AnimatePresence mode="wait">
-            {activeItem ? (
-              <motion.div
-                key={activeItem.id}
-                initial={{ scale: 0.8, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 1.2, opacity: 0 }}
-                className="w-full h-full max-w-4xl glass-panel rounded-3xl p-16 flex flex-col items-center justify-center relative overflow-hidden"
-              >
-                <div className="absolute top-0 inset-x-0 h-2 bg-gradient-to-r from-neon-blue to-neon-purple" />
-                <span className="px-6 py-2 rounded-full bg-white/10 text-xl font-bold mb-8 uppercase tracking-widest text-neon-blue">
-                  {activeItem.category}
-                </span>
-                <h2 className="text-8xl font-black mb-12 text-center leading-tight">
-                  {activeItem.title}
-                </h2>
-                
-                {timer > 0 && (
-                  <motion.div 
-                    initial={{ scale: 0.8 }}
-                    animate={{ scale: 1 }}
-                    className="text-7xl font-mono font-black text-red-500 mb-8 drop-shadow-[0_0_20px_rgba(239,68,68,0.5)]"
-                  >
-                    00:{timer.toString().padStart(2, '0')}
-                  </motion.div>
-                )}
-
-                <div className="mt-8 text-center">
-                  <p className="text-3xl text-gray-400 mb-4 uppercase tracking-wider">Current Highest Bid</p>
-                  <motion.div 
-                    key={activeItem.winningBid}
-                    initial={{ scale: 1.5, color: '#fff' }}
-                    animate={{ scale: 1, color: '#00f3ff' }}
-                    className="text-9xl font-mono font-black text-neon-blue drop-shadow-[0_0_30px_rgba(0,243,255,0.5)]"
-                  >
-                    {(activeItem.winningBid || activeItem.basePrice).toLocaleString()}
-                  </motion.div>
-                </div>
-
-                {winningTeam && (
-                  <motion.div 
-                    initial={{ y: 20, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    className="mt-12 text-4xl font-bold bg-white/10 px-8 py-4 rounded-2xl flex items-center gap-4"
-                  >
-                    <Trophy className="w-10 h-10 text-yellow-400" />
-                    Leading: {winningTeam.name}
-                  </motion.div>
-                )}
-              </motion.div>
-            ) : soldItemShow ? (
-              <motion.div
-                key={`sold-${soldItemShow.id}`}
-                initial={{ scale: 0.5, rotate: -5, opacity: 0 }}
-                animate={{ scale: 1, rotate: 0, opacity: 1 }}
-                exit={{ scale: 1.5, opacity: 0 }}
-                className="w-full h-full max-w-4xl glass-panel rounded-3xl p-16 flex flex-col items-center justify-center relative overflow-hidden border border-green-500/40 bg-green-500/5 shadow-[0_0_50px_rgba(34,197,94,0.15)] animate-pulse"
-              >
-                <div className="absolute top-0 inset-x-0 h-2 bg-gradient-to-r from-green-400 to-emerald-500" />
-                <span className="px-8 py-3 rounded-full bg-green-500/20 text-2xl font-black mb-8 uppercase tracking-widest text-green-400">
-                  SOLD!
-                </span>
-                <h2 className="text-8xl font-black mb-8 text-center text-white">
-                  {soldItemShow.title}
-                </h2>
-                <div className="text-4xl text-gray-400 font-bold mb-4">
-                  Acquired by
-                </div>
-                <div className="text-6xl font-black text-neon-blue uppercase tracking-wide mb-8 drop-shadow-[0_0_20px_rgba(0,243,255,0.3)]">
-                  {teams.find(t => t.id === soldItemShow.winnerId)?.name || 'Unknown'}
-                </div>
-                <div className="text-5xl font-mono font-black text-green-400">
-                  {soldItemShow.winningBid?.toLocaleString()} TC
-                </div>
-              </motion.div>
+      {/* Cinematic Mystery Box Overlay */}
+      <AnimatePresence mode="wait">
+        {showCinematicBox ? (
+          <motion.div
+            key={activeMysteryBox.id + '-' + activeMysteryBox.revealStatus}
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            className="flex-1 flex flex-col items-center justify-center p-8 relative z-10"
+          >
+            {/* Background glowing gradients based on state */}
+            {activeMysteryBox.revealStatus === 'revealed' ? (
+              activeMysteryBox.rewardType === 'takeover' ? (
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_rgba(245,158,11,0.06)_0%,_transparent_60%)] pointer-events-none" />
+              ) : (
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_rgba(239,68,68,0.06)_0%,_transparent_60%)] pointer-events-none" />
+              )
             ) : (
-              <div className="text-5xl text-gray-500 font-light flex items-center justify-center h-full w-full">
-                Waiting for next auction...
-              </div>
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_rgba(167,139,250,0.06)_0%,_transparent_60%)] pointer-events-none" />
             )}
-          </AnimatePresence>
-        </div>
 
-        {/* Sidebar: Leaderboard & Feed */}
-        <div className="flex-1 flex flex-col gap-8">
-          <div className="glass-panel p-8 rounded-3xl flex-1 flex flex-col">
-            <h3 className="text-3xl font-bold mb-6 text-neon-purple flex items-center gap-4">
-              <Trophy className="w-8 h-8" /> Top Teams
-            </h3>
-            <div className="space-y-4 flex-1 overflow-y-auto">
-              {[...teams].sort((a, b) => b.budget - a.budget).slice(0, 8).map((team, idx) => (
-                <div key={team.id} className="flex justify-between items-center p-4 bg-white/5 rounded-xl">
-                  <div className="flex items-center gap-4">
-                    <span className="text-xl font-bold text-gray-500 w-8">#{idx + 1}</span>
-                    <span className="text-2xl font-bold">{team.name}</span>
+            <div className="max-w-2xl w-full text-center space-y-6">
+              {activeMysteryBox.revealStatus === 'revealed' ? (
+                /* REVEALED STATE */
+                <motion.div 
+                  initial={{ y: 20, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  className={`p-10 rounded-xl border flex flex-col items-center space-y-6 shadow-2xl ${
+                    activeMysteryBox.rewardType === 'takeover'
+                      ? 'bg-[#1D1A15] border-[#F59E0B]/30'
+                      : 'bg-[#1D1717] border-[#EF4444]/30'
+                  }`}
+                >
+                  {activeMysteryBox.rewardType === 'takeover' ? (
+                    <>
+                      <Trophy className="w-20 h-20 text-[#F59E0B] animate-bounce" />
+                      <div className="space-y-2">
+                        <span className="text-xs font-semibold text-[#F59E0B] uppercase tracking-widest bg-[#F59E0B]/10 px-3 py-1 rounded">Reward Revealed</span>
+                        <h2 className="text-4xl font-extrabold text-[#F59E0B]">⭐ STRATEGIC TAKEOVER</h2>
+                        <p className="text-sm text-[#A3AAB8] max-w-md mx-auto">
+                          Winner <span className="text-white font-semibold">{boxWinner?.name}</span> secures the ability to steal ONE technology from any team!
+                        </p>
+                      </div>
+                    </>
+                  ) : activeMysteryBox.rewardType === 'penalty' ? (
+                    <>
+                      <AlertTriangle className="w-20 h-20 text-[#EF4444] animate-pulse" />
+                      <div className="space-y-2">
+                        <span className="text-xs font-semibold text-[#EF4444] uppercase tracking-widest bg-[#EF4444]/10 px-3 py-1 rounded">Penalty Applied</span>
+                        <h2 className="text-4xl font-extrabold text-[#EF4444]">BUDGET PENALTY</h2>
+                        <p className="text-2xl font-bold font-mono text-[#EF4444]/90 mt-1">−15,000 Tech Coins</p>
+                        <p className="text-sm text-[#A3AAB8] max-w-md mx-auto mt-2">
+                          Deducted from the budget of <span className="text-white font-semibold">{boxWinner?.name}</span>.
+                        </p>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <ShieldAlert className="w-20 h-20 text-[#EF4444] animate-pulse" />
+                      <div className="space-y-2">
+                        <span className="text-xs font-semibold text-[#EF4444] uppercase tracking-widest bg-[#EF4444]/10 px-3 py-1 rounded">Penalty Applied</span>
+                        <h2 className="text-4xl font-extrabold text-[#EF4444]">CANNOT BID</h2>
+                        <p className="text-2xl font-bold uppercase tracking-wider text-[#EF4444]/95 mt-1">Next Tech Auction</p>
+                        <p className="text-sm text-[#A3AAB8] max-w-md mx-auto mt-2">
+                          <span className="text-white font-semibold">{boxWinner?.name}</span> is banned from placing bids on the next tech item.
+                        </p>
+                      </div>
+                    </>
+                  )}
+                </motion.div>
+              ) : (
+                /* UNREVEALED STATE (BIDDING OR SOLD WAITING REVEAL) */
+                <div className="bg-[#1A1D24] border border-[#A78BFA]/20 p-10 rounded-xl flex flex-col items-center space-y-6 shadow-2xl relative">
+                  <div className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-[#A78BFA] to-[#22D3EE]" />
+                  
+                  <Gift className="w-24 h-24 text-[#A78BFA] animate-pulse" />
+                  
+                  <div className="space-y-2">
+                    <h2 className="text-3xl font-extrabold tracking-tight text-white uppercase">🎁 Mystery Box</h2>
+                    <p className="text-[#A3AAB8] text-sm max-w-md mx-auto leading-relaxed">
+                      A hidden reward awaits... Bid now. Only the highest bidder will discover what's inside.
+                    </p>
                   </div>
-                  <span className="text-2xl font-mono text-neon-blue">{team.budget.toLocaleString()}</span>
+
+                  {timer > 0 && (
+                    <div className="text-6xl font-bold font-mono text-[#EF4444]">
+                      00:{timer.toString().padStart(2, '0')}
+                    </div>
+                  )}
+
+                  <div className="pt-4 border-t border-[#2A2F3A] w-full flex justify-around">
+                    <div>
+                      <p className="text-[10px] text-[#A3AAB8] uppercase tracking-wider mb-1 font-medium">Current Bid</p>
+                      <p className="text-3xl font-bold font-mono text-[#22D3EE]">
+                        {(activeMysteryBox.winningBid || 0).toLocaleString()}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-[#A3AAB8] uppercase tracking-wider mb-1 font-medium">Highest Bidder</p>
+                      <p className="text-xl font-bold text-white mt-1">
+                        {boxWinner ? boxWinner.name : <span className="italic text-[#A3AAB8]/50">No bids yet</span>}
+                      </p>
+                    </div>
+                  </div>
+                  
+                  {activeMysteryBox.status === 'sold' && (
+                    <div className="text-xs text-[#A78BFA] font-medium bg-[#A78BFA]/10 border border-[#A78BFA]/20 py-1.5 px-4 rounded-lg animate-pulse mt-2">
+                      Mystery Box secured! Waiting for reveal...
+                    </div>
+                  )}
                 </div>
-              ))}
+              )}
             </div>
-          </div>
-        </div>
-      </main>
+          </motion.div>
+        ) : (
+          /* DEFAULT STANDINGS TABLES VIEW */
+          <motion.main
+            key="standings"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="flex-1 p-8 grid grid-cols-1 lg:grid-cols-2 gap-8 max-w-7xl mx-auto w-full relative z-10"
+          >
+            {/* Most Spending Teams Card */}
+            <div className="bg-[#1A1D24] border border-[#2A2F3A] p-6 rounded-xl flex flex-col h-full">
+              <h3 className="text-sm font-semibold mb-4 text-[#22D3EE] flex items-center gap-2 uppercase tracking-wider">
+                <TrendingDown className="w-4 h-4 text-[#EF4444]" /> Most Spending Teams
+              </h3>
+              <div className="overflow-x-auto flex-1">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#2A2F3A] bg-[#20242D]">
+                      <th className="p-3 text-xs font-semibold text-[#A3AAB8] uppercase tracking-wider w-16">Rank</th>
+                      <th className="p-3 text-xs font-semibold text-[#A3AAB8] uppercase tracking-wider">Team Name</th>
+                      <th className="p-3 text-xs font-semibold text-[#A3AAB8] uppercase tracking-wider text-right">Total Spent</th>
+                      <th className="p-3 text-xs font-semibold text-[#A3AAB8] uppercase tracking-wider text-right">Remaining</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {spendingTeams.length > 0 ? (
+                      spendingTeams.map((team, idx) => (
+                        <tr key={team.id} className="border-b border-[#2A2F3A]/50 hover:bg-[#20242D]/50 transition-colors">
+                          <td className="p-3 text-sm font-semibold text-[#A3AAB8]">#{idx + 1}</td>
+                          <td className="p-3 font-medium text-sm text-white">{team.name}</td>
+                          <td className="p-3 text-sm font-mono font-medium text-right text-[#EF4444]">
+                            {team.spent.toLocaleString()} TC
+                          </td>
+                          <td className="p-3 text-sm font-mono text-right text-[#A3AAB8]">
+                            {team.budget.toLocaleString()} TC
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={4} className="p-8 text-center text-[#A3AAB8] italic text-sm">
+                          No team data available.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Most Technology Acquired Teams Card */}
+            <div className="bg-[#1A1D24] border border-[#2A2F3A] p-6 rounded-xl flex flex-col h-full">
+              <h3 className="text-sm font-semibold mb-4 text-[#22D3EE] flex items-center gap-2 uppercase tracking-wider">
+                <Layers className="w-4 h-4 text-[#A78BFA]" /> Most Technology Acquired
+              </h3>
+              <div className="overflow-x-auto flex-1">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#2A2F3A] bg-[#20242D]">
+                      <th className="p-3 text-xs font-semibold text-[#A3AAB8] uppercase tracking-wider w-16">Rank</th>
+                      <th className="p-3 text-xs font-semibold text-[#A3AAB8] uppercase tracking-wider">Team Name</th>
+                      <th className="p-3 text-xs font-semibold text-[#A3AAB8] uppercase tracking-wider text-center">Tech Count</th>
+                      <th className="p-3 text-xs font-semibold text-[#A3AAB8] uppercase tracking-wider">Acquired Stack</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {acquiredTeams.length > 0 ? (
+                      acquiredTeams.map((team, idx) => (
+                        <tr key={team.id} className="border-b border-[#2A2F3A]/50 hover:bg-[#20242D]/50 transition-colors">
+                          <td className="p-3 text-sm font-semibold text-[#A3AAB8]">{idx === 0 ? <Trophy className="w-4 h-4 text-[#F59E0B]" /> : `#${idx + 1}`}</td>
+                          <td className="p-3 font-medium text-sm text-white">{team.name}</td>
+                          <td className="p-3 text-sm font-semibold text-center text-[#22D3EE]">
+                            {team.acquiredCount}
+                          </td>
+                          <td className="p-3">
+                            {team.acquiredItems.length > 0 ? (
+                              <div className="flex flex-wrap gap-1">
+                                {team.acquiredItems.map(item => (
+                                  <span key={item.id} className="px-1.5 py-0.5 rounded bg-[#20242D] border border-[#2A2F3A] text-[10px] font-medium text-[#A3AAB8]">
+                                    {item.title}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-[#A3AAB8]/50 italic text-xs">None</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={4} className="p-8 text-center text-[#A3AAB8] italic text-sm">
+                          No team data available.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </motion.main>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

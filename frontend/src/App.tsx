@@ -13,7 +13,7 @@ function App() {
   return (
     <AuctionProvider>
       <Router>
-        <div className="min-h-screen bg-[#0b0f19] text-white">
+        <div className="min-h-screen bg-[#111318] text-white">
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
